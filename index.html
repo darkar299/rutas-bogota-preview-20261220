@@ -141,7 +141,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
  <section id="liveTracker" aria-label="Buses en vivo" style="margin:0 0 12px;padding:10px;border:1px solid #cfe3e5;border-radius:12px;background:#f5fbfb">
  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:13px">🚌 Buses en vivo</strong><button id="liveToggle" type="button" aria-pressed="false" style="border:0;border-radius:9px;padding:8px 11px;background:#087f8c;color:#fff;font-weight:700">Mostrar</button></div>
  <div id="liveStatus" role="status" aria-live="polite" style="font-size:11px;color:#526972;margin-top:6px">Apagado; no se consultan datos.</div>
- <div id="liveNote" style="font-size:10px;color:#718087;margin-top:4px">Experimental: cada punto es una posición reportada; al acercar aparecen etiquetas con los códigos posibles de la ruta. Se dibujan todos los puntos visibles y hasta 90 etiquetas que no se pisan. Toca un bus para ver los datos; no se infiere sentido ni viaje. Solo consulta mientras está activado.</div>
+ <div id="liveNote" style="font-size:10px;color:#718087;margin-top:4px">Experimental: posiciones reportadas, no predicciones. Al elegir una ruta de bus, el mapa filtra a los identificadores de los tramos seleccionados. Si no hay una ruta activa, muestra todos los buses reconocidos. Acerca para ver las etiquetas; el feed no confirma sentido ni viaje.</div>
  <div id="liveList" style="max-height:145px;overflow:auto;margin-top:6px;font-size:11px"></div>
 </section>
 <div class="modes" id="modes">
