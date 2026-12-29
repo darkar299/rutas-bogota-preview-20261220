@@ -150,6 +150,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 #routeDetails{margin:5px 0 8px;padding:10px;border:1px solid #dce8e8;border-radius:14px;background:#fafdfe}
 #routeDetails[hidden],#busDetailsPanel[hidden]{display:none}
 #busDetailsPanel{margin:8px 0;padding:12px;border:1px solid #b9d6d5;border-radius:14px;background:#f2fbfa;color:#26464b;font-size:12px;line-height:1.5}
+#transitInfo.route-info-collapsed .transitmetrics{display:none}
 .transit-choice-wrap{display:block}.bus-route-summary{margin:5px 0 8px;padding:8px 10px;border-radius:10px;background:#eef7f7;color:#356168;font-size:12px;font-weight:700}.busdetail-stops{max-height:260px;overflow:auto}
 .busdetail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-weight:750;color:#075e63}
 .busdetail-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:7px 0}
@@ -178,7 +179,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 </section>
 <div id="panel">
 <div id="hd">
- <div class="brand"><span class="brandmark" aria-hidden="true">↗</span><div class="brandtext"><div class="brandline"><h1>Rutas</h1><span id="version" title="Versión experimental: paraderos de ruta y guía en vivo">v1.6.1 preview experimental</span></div><p>Muévete mejor por Bogotá</p></div></div>
+ <div class="brand"><span class="brandmark" aria-hidden="true">↗</span><div class="brandtext"><div class="brandline"><h1>Rutas</h1><span id="version" title="Versión experimental: paraderos de ruta y guía en vivo">v1.6.2 preview experimental</span></div><p>Muévete mejor por Bogotá</p></div></div>
  <button id="tg" aria-label="Contraer panel" title="Contraer">⌄</button>
 </div>
 <div id="body">
@@ -200,7 +201,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
  <ol id="stops"></ol>
  <div class="actionrow"><button class="btn p" id="go">Ver ruta</button><button class="btn locationbtn" id="loc"><span aria-hidden="true">◎</span> Mi ubicación</button></div>
  <button class="maplink" id="share">Abrir en Google Maps <span aria-hidden="true">↗</span></button>
- <div id="sum"></div><div id="roadOptions"></div><div id="risk"></div><button id="routeInfoToggle" type="button" class="routeinfo-toggle" hidden aria-expanded="false">ⓘ Información detallada de la ruta</button><div id="routeDetails" hidden><div id="transitInfo"></div><div id="busDetailsPanel" hidden></div><div id="legs"></div><details id="dt" style="display:none"><summary>Indicaciones paso a paso</summary><ol id="steps"></ol></details></div>
+ <div id="sum"></div><div id="roadOptions"></div><div id="risk"></div><button id="routeInfoToggle" type="button" class="routeinfo-toggle" hidden aria-expanded="false">ⓘ Ver detalles de la ruta</button><div id="transitInfo" class="route-info-collapsed"></div><div id="busDetailsPanel" hidden></div><div id="routeDetails" hidden><div id="legs"></div><details id="dt" style="display:none"><summary>Indicaciones paso a paso</summary><ol id="steps"></ol></details></div>
  <details class="extratools"><summary>Ajustes y rutas guardadas</summary>
   <section class="optiongroup"><h3>Recorrido</h3>
    <div class="optionrow"><label class="c"><input type="checkbox" id="opt" checked> Optimizar orden en carro, bici o a pie</label><small>Al calcular, conserva la primera parada y ordena las demás por tiempo estimado de calle. En Bus se respeta el orden manual.</small></div>
@@ -233,9 +234,9 @@ const save=()=>localStorage.stops=JSON.stringify(stops);
 const km=m=>(m/1000).toFixed(1)+' km',mins=s=>s>=3600?Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min':Math.round(s/60)+' min';
 function setStopInputMode(on){stopInputMode=!!on;const b=$('stopInputToggle'),h=$('stopInputHint');if(b){b.setAttribute('aria-pressed',String(stopInputMode));b.textContent=stopInputMode?'✓ Agregar paradas: activado':'＋ Agregar paradas: desactivado'}if(h)h.textContent=stopInputMode?'Toca el mapa o elige un resultado para agregar una parada.':'Activa el modo para añadir paradas desde el mapa o la búsqueda.'}
 $('stopInputToggle').addEventListener('click',()=>setStopInputMode(!stopInputMode));
-$('routeInfoToggle').addEventListener('click',()=>{const open=$('routeDetails').hidden;$('routeDetails').hidden=!open;$('routeInfoToggle').setAttribute('aria-expanded',String(open));$('routeInfoToggle').textContent=open?'ⓘ Ocultar información detallada de la ruta':'ⓘ Información detallada de la ruta'});
+$('routeInfoToggle').addEventListener('click',()=>{const open=$('routeDetails').hidden;$('routeDetails').hidden=!open;$('transitInfo').classList.toggle('route-info-collapsed',!open);$('routeInfoToggle').setAttribute('aria-expanded',String(open));$('routeInfoToggle').textContent=open?'ⓘ Ocultar detalles de la ruta':'ⓘ Ver detalles de la ruta'});
 function clearBusDetail(){if(busHighlightLayer){busHighlightLayer.remove();busHighlightLayer=null}busDetailSelection=null;const panel=$('busDetailsPanel'),info=$('transitInfo');if(panel&&info&&panel.parentElement!==info.parentElement)info.after(panel);if(panel){panel.hidden=true;panel.replaceChildren()}}
-function routeInfoAvailable(){const b=$('routeInfoToggle');if(b.hidden){$('routeDetails').hidden=true;b.setAttribute('aria-expanded','false');b.textContent='ⓘ Información detallada de la ruta'}b.hidden=false}
+function routeInfoAvailable(){const b=$('routeInfoToggle');if(b.hidden){$('routeDetails').hidden=true;$('transitInfo').classList.add('route-info-collapsed');b.setAttribute('aria-expanded','false');b.textContent='ⓘ Ver detalles de la ruta'}b.hidden=false}
 function hav(a,b){const r=x=>x*Math.PI/180,d=r(b.lat-a.lat),e=r(b.lng-a.lng);
  return 12742*Math.asin(Math.sqrt(Math.sin(d/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(e/2)**2))}
 function render(){
