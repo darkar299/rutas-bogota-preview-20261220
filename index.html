@@ -225,7 +225,7 @@ const map=L.map('map',{zoomControl:false}).setView([4.711,-74.072],12);
 L.control.zoom({position:'topright'}).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 let stops=JSON.parse(localStorage.stops||'[]'),mode='car',markers=[],line=null,routeStops=[],optimizationNote='',transitLayer=null;
-let stopInputMode=false,busHighlightLayer=null,busDetailSelection=null;
+let stopInputMode=false,busHighlightLayer=null,busDetailSelection=null,routeGeneration=0;
 const legColors=['#2563eb','#e11d48','#15803d','#9333ea','#c2410c','#0891b2','#a16207','#4f46e5'];
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.stops=JSON.stringify(stops);
@@ -253,7 +253,7 @@ function render(){
  save()}
 function moveStop(from,to){if(from<0||to<0||from>=stops.length||to>=stops.length||from===to)return;
  const [item]=stops.splice(from,1);stops.splice(to,0,item);$('opt').checked=false;save();clearRoute();render()}
-function clearRoute(){clearBusDetail();$('routeInfoToggle').hidden=true;$('routeDetails').hidden=true;$('routeInfoToggle').setAttribute('aria-expanded','false');setNextStepPlan(null);window.__setLiveBusRoutes?.(null);lastFitBounds=null;fitWatcherReady=false;fitRequest++;$('risk').style.display='none';$('transitInfo').innerHTML='';$('roadOptions').innerHTML='';$('dt').style.display='none';if(transitLayer){transitLayer.remove();transitLayer=null}if(line){line.remove();line=null}routeStops=[];lastCoords=null;alts=[];roadCurrentIndex=-1;$('sum').style.display='none';$('legs').innerHTML=''}
+function clearRoute(){routeGeneration++;const action=$('go');if(action){action.disabled=false;action.textContent='Ver ruta'}clearBusDetail();$('routeInfoToggle').hidden=true;$('routeDetails').hidden=true;$('routeInfoToggle').setAttribute('aria-expanded','false');setNextStepPlan(null);window.__setLiveBusRoutes?.(null);lastFitBounds=null;fitWatcherReady=false;fitRequest++;$('risk').style.display='none';$('transitInfo').innerHTML='';$('roadOptions').innerHTML='';$('dt').style.display='none';if(transitLayer){transitLayer.remove();transitLayer=null}if(line){line.remove();line=null}routeStops=[];lastCoords=null;alts=[];roadCurrentIndex=-1;$('sum').style.display='none';$('legs').innerHTML=''}
 function add(lat,lng,name){if(!stopInputMode){$('stopInputHint').textContent='Para agregar una parada, activa primero «Agregar paradas». La ruta visible se conserva.';return false}stops.push({lat,lng,name:name||`${lat.toFixed(4)}, ${lng.toFixed(4)}`});clearRoute();render();return true}
 map.on('click',async e=>{if(window.__rutasLiveBusHit?.(e))return;if(!stopInputMode)return;const {lat,lng}=e.latlng;if(!add(lat,lng))return;
  try{const r=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lng=${lng}&lon=${lng}`)).json();
@@ -545,7 +545,7 @@ async function loadTM(){
    const wait=gtfsWaitMinutes(raw.svc,today.active);if(today.covered&&!Number.isFinite(wait))return;
    const seq=raw.st.map(Number);if(seq.some(idx=>!tmStops[idx]))return;
    const matched=matchRouteShape(seq,path);if(!matched.geometryValid){tmGeometryRejectedCount++;return}path=matched.path;
-   const p={geometryValid:true,maxSnapMeters:matched.maxSnap,id:`${raw.id}:${i}`,code:raw.code||raw.id||'Ruta',name:raw.name||raw.code||raw.id||'Ruta',from:raw.name?.split('||')[0]?.trim()||'',to:raw.name?.split('||').at(-1)?.trim()||'',kind:'Bus',component:raw.component,componentSource:raw.componentSource,feeder:!!raw.feeder,routeColor:raw.routeColor,seq,mins:raw.min.map(Number),departures:Object.entries(raw.dep||{}).filter(([id])=>today.active.has(String(id))).flatMap(([,times])=>times.map(Number)).sort((a,b)=>a-b),path,waitMin:Number.isFinite(wait)?wait:12,positions:matched.positions,snaps:matched.snaps,fallbackPos:[0]};
+   const p={serviceDate:today.date,geometryValid:true,maxSnapMeters:matched.maxSnap,id:`${raw.id}:${i}`,code:raw.code||raw.id||'Ruta',name:raw.name||raw.code||raw.id||'Ruta',from:raw.name?.split('||')[0]?.trim()||'',to:raw.name?.split('||').at(-1)?.trim()||'',kind:'Bus',component:raw.component,componentSource:raw.componentSource,feeder:!!raw.feeder,routeColor:raw.routeColor,seq,mins:raw.min.map(Number),departures:Object.entries(raw.dep||{}).filter(([id])=>today.active.has(String(id))).flatMap(([,times])=>times.map(Number)).sort((a,b)=>a-b),path,waitMin:Number.isFinite(wait)?wait:12,positions:matched.positions,snaps:matched.snaps,fallbackPos:[0]};
    let cumulative=0;for(let j=0;j<p.seq.length;j++){
     const stop=tmStops[p.seq[j]];if(!stop)return;
     if(j){const prev=tmStops[p.seq[j-1]];cumulative+=tmDist(prev,stop)}p.fallbackPos[j]=cumulative;
@@ -708,9 +708,9 @@ function renderBusDetails(legIndex,optionIndex,busLegIndex){
  if(busDetailSelection&&busDetailSelection.legIndex===legIndex&&busDetailSelection.optionIndex===optionIndex&&busDetailSelection.busLegIndex===busLegIndex){clearBusDetail();renderTransitOptions();return}
  clearBusDetail();busDetailSelection={legIndex,optionIndex,busLegIndex};
  const panel=$('busDetailsPanel'),now=new Date(),parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(now),get=k=>Number(parts.find(x=>x.type===k)?.value||0),nowSec=get('hour')*3600+get('minute')*60;
- const terminal=p.departures||[],boardIdx=bus.boardIndex,alightIdx=bus.alightIndex,forward=alightIdx>=boardIdx;
+ const currentDate=gtfsTodayInfo(TM_GTFS_STATIC).date,stale=p.serviceDate!==currentDate,terminal=stale?[]:(p.departures||[]),boardIdx=bus.boardIndex,alightIdx=bus.alightIndex,forward=alightIdx>=boardIdx;
  const upcoming=terminal.filter(t=>t>=nowSec-60).slice(0,12),shown=upcoming.length?upcoming:terminal.slice(-8);
- const scheduleStatus=upcoming.length?'Próximas salidas de terminal':terminal.length?'Últimas salidas de terminal (no quedan más hoy)':'Salidas de terminal no disponibles';const startText=shown.map(t=>`<span class="busdetail-time">${esc(timeLabel(t))}${t>=86400?' (+1 día)':''}</span>`).join('')||'<span>No hay salidas para la fecha actual en el GTFS consultado.</span>';
+ const scheduleStatus=upcoming.length?'Próximas salidas de terminal':terminal.length?'Últimas salidas de terminal (no quedan más hoy)':'Salidas de terminal no disponibles';const startText=shown.map(t=>`<span class="busdetail-time">${esc(timeLabel(t))}${t>=86400?' (+1 día)':''}</span>`).join('')||`<span>${stale?'El día de servicio cambió. Vuelve a calcular la ruta para actualizar horarios.':'No hay salidas para la fecha actual en el GTFS consultado.'}</span>`;
  const weekday=now.toLocaleDateString('es-CO',{timeZone:'America/Bogota',weekday:'long',year:'numeric',month:'short',day:'numeric'});
  const headway=terminal.length>1?Math.round((terminal.at(-1)-terminal[0])/60/(terminal.length-1)):'—';
  let stopRows='';if(forward){const span=Math.min(12,alightIdx-boardIdx+1);stopRows=Array.from({length:span},(_,n)=>{const i=boardIdx+n;return `<li>${esc(tmStops[p.seq[i]]?.name||'Paradero')}</li>`}).join('')}
@@ -790,13 +790,13 @@ function renderTransitOptions(){
 async function planTransit(preserveView=false){
  if(stops.length<2){alert('Añade un origen y un destino para buscar rutas de bus.');return}
  clearBusDetail();window.__setLiveBusRoutes?.([]);if(transitLayer){transitLayer.remove();transitLayer=null}transitResults=[];transitChoices=[];
- const btn=$('go'),old=btn.textContent;btn.disabled=true;btn.textContent=preserveView?'Filtrando buses…':'Cargando rutas oficiales…';
+ const btn=$('go'),old='Ver ruta';btn.disabled=true;btn.textContent=preserveView?'Filtrando buses…':'Cargando rutas oficiales…';let generation;
  try{
   if(!preserveView){clearRoute();$('sum').style.display='block';$('sum').textContent='Cargando horarios y secuencias GTFS oficiales…'}
   else{$('sum').style.display='block';$('sum').textContent='Recalculando opciones con el filtro seleccionado…'}
-  routeStops=stops.slice();if($('round').checked)routeStops.push(stops[0]);render();
+  generation=++routeGeneration;btn.disabled=true;btn.textContent=preserveView?'Filtrando buses…':'Cargando rutas oficiales…';routeStops=stops.slice();if($('round').checked)routeStops.push(stops[0]);render();
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-  const data=await loadTM();if(!data.patterns.length||!data.stops.length)throw Error('El GTFS oficial no contiene rutas o paraderos');
+  const data=await loadTM();if(generation!==routeGeneration)return;if(!data.patterns.length||!data.stops.length)throw Error('El GTFS oficial no contiene rutas o paraderos');
   // TransMilenio mode includes official ALI routes, retains feeder-only as well as feeder+trunk options, and excludes ordinary zonal routes.
   const usablePatterns=data.patterns.filter(p=>transitModeFilter==='all'||(transitModeFilter==='sitp'&&p.component==='sitp'&&!p.feeder)||(transitModeFilter==='tm'&&(p.component==='tm'||p.feeder)));
   // The two-transfer search is deliberately restricted to TM trunk + official feeders; searching all zonal patterns combinatorially is too costly, and their one-transfer options are already covered.
@@ -841,14 +841,14 @@ async function planTransit(preserveView=false){
   const feederSummary=transitModeFilter==='tm'&&feederCount?` · ${feederCount} con alimentador ALI`:'';
   $('sum').textContent=count?`${count} ${count===1?'ruta distinta':'rutas distintas'} de bus mostrada${count===1?'':'s'} · ${transitModeFilter==='all'?'SITP + TransMilenio':transitModeFilter==='sitp'?'solo SITP zonal':'TransMilenio troncal + alimentadores'}${feederSummary}${transitTransferFilter==='all'?'':` · exactamente ${transitTransferFilter} transbordo${transitTransferFilter==='1'?'':'s'}`}${timeSummary} · ordenadas por ${transitSort==='transfers'?'transbordos':transitSort==='time'?'tiempo':transitSort==='walking'?'recorrido a pie':'distancia total'}${data.calendarCovered?' · servicios planificados para hoy':' · fecha fuera del calendario del GTFS'}.`:(timed?`No encontré una combinación con servicio programado para ${transitTimeMode==='depart'?'salir a':'llegar antes de'} ${timeLabel(targetSec)}; prueba otra hora u origen.`:'No hallé una ruta válida (directa o con hasta 2 transbordos) para todos los tramos.');
   if(!count)$('legs').innerHTML=`<div class="transitnote">Puedes revisar el itinerario entre origen y destino en Google Maps: <a target="_blank" rel="noopener" href="${transitDirUrl(routeStops[0],routeStops.at(-1))}">ver transporte público ↗</a></div>`
- }catch(e){console.error('Transit route planning failed:',e);$('sum').textContent='No pude preparar las opciones de bus.';$('transitInfo').innerHTML=`<div class="transitnote">Falló el cálculo de opciones: ${esc(e?.message||'error inesperado')}. Los datos de rutas están incluidos en el archivo; no necesariamente es un problema de conexión.</div>`}
- finally{btn.disabled=false;btn.textContent=old}
+ }catch(e){if(generation!==routeGeneration)return;console.error('Transit route planning failed:',e);$('sum').textContent='No pude preparar las opciones de bus.';$('transitInfo').innerHTML=`<div class="transitnote">Falló el cálculo de opciones: ${esc(e?.message||'error inesperado')}. Los datos de rutas están incluidos en el archivo; no necesariamente es un problema de conexión.</div>`}
+ finally{if(generation===routeGeneration){btn.disabled=false;btn.textContent=old}}
 }
 async function go(){
  setStopInputMode(false);
  if(mode==='transit'){await planTransit();return}
  if(stops.length<2){alert('Añade al menos 2 puntos');return}
- clearRoute();const button=$('go'),original=button.textContent;button.disabled=true;button.textContent='Calculando…';
+ clearRoute();const generation=++routeGeneration,button=$('go'),original='Ver ruta';button.disabled=true;button.textContent='Calculando…';
  optimizationNote='';alts=[];
  try{
   let ordered=stops.slice();
@@ -856,15 +856,15 @@ async function go(){
    try{ordered=await optimizeRoad(ordered,$('round').checked);optimizationNote='Paradas ordenadas por menor tiempo estimado en calles (sin tráfico en vivo).'}
    catch(err){optimizationNote='No se pudo optimizar el orden por calles; calculo la ruta en el orden de la lista.';console.warn('Road optimization failed:',err)}
   }else optimizationNote='Se respeta el orden de las paradas de la lista.';
-  stops=ordered;save();routeStops=stops.slice();if($('round').checked)routeStops.push(stops[0]);
+  if(generation!==routeGeneration)return;stops=ordered;save();routeStops=stops.slice();if($('round').checked)routeStops.push(stops[0]);
   render();$('sum').style.display='block';$('sum').textContent='Calculando ruta…';
   const profile=routeService[mode],coords=routeStops.map(p=>`${p.lng},${p.lat}`).join(';');
   const url=`https://routing.openstreetmap.de/${profile}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true&alternatives=true`;
   const resp=await fetch(url);if(!resp.ok)throw Error(`El servicio de rutas respondió ${resp.status}`);
-  const result=await resp.json();if(result.code!=='Ok'||!result.routes?.length)throw Error(result.message||'No se encontró una ruta por carretera entre esos puntos');
+  const result=await resp.json();if(generation!==routeGeneration)return;if(result.code!=='Ok'||!result.routes?.length)throw Error(result.message||'No se encontró una ruta por carretera entre esos puntos');
   alts=result.routes;showRt(roadRouteOrder()[0]);
- }catch(err){console.error('Route calculation failed:',err);$('sum').style.display='block';$('sum').textContent='No pude calcular esta ruta. Revisa que los puntos sean accesibles por el modo elegido e inténtalo de nuevo.';$('legs').innerHTML='';}
- finally{button.disabled=false;button.textContent=original}
+ }catch(err){if(generation!==routeGeneration)return;console.error('Route calculation failed:',err);$('sum').style.display='block';$('sum').textContent='No pude calcular esta ruta. Revisa que los puntos sean accesibles por el modo elegido e inténtalo de nuevo.';$('legs').innerHTML='';}
+ finally{if(generation===routeGeneration){button.disabled=false;button.textContent=original}}
 }
 $('go').onclick=()=>{setStopInputMode(false);go()};
 $('share').onclick=()=>{
