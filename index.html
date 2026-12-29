@@ -157,6 +157,18 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 .busdetail-cta[aria-pressed="true"]{background:#fff7e6;border-color:#edc26a;color:#815400}
 .bus-details-stops{margin:6px 0 0;padding-left:20px}
 @media(max-width:700px){.extratools>.optionrow .c{font-size:13px}.busdetail-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* El encabezado es una sola tarjeta: el expansor tiene espacio propio. */
+#hd{min-width:0}
+.brand{flex:1 1 auto;min-width:0}
+.brandtext{min-width:0}
+.brandline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+#version{white-space:normal;line-height:1.25}
+#tg{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center}
+#panel.min{width:max-content;max-width:min(390px,calc(100vw - 20px))}
+#panel.min #hd{gap:10px}
+#panel.min .brandline{flex-wrap:wrap}
+@media(max-width:700px){#panel.min{width:max-content;max-width:calc(100vw - 20px)}#panel.min .brandtext{max-width:calc(100vw - 135px)}#panel.min #hd{gap:9px}#panel.min #tg{flex-basis:38px}}
 </style></head><body>
 <div id="map"></div>
 <section id="nextStepCard" aria-live="polite" aria-label="Siguiente paso de la ruta">
@@ -638,7 +650,7 @@ function transferOptions(a,b,paths,requireTrunk=false){
   }
  }}
  const chosen=[...pool.values()].sort(cmp).slice(0,240),out=[];
- for(const c of chosen){const {p1,x,j,s1,link,p2,m,y}=c,l1=makeBusLeg(p1,x.index,j),l2=makeBusLeg(p2,m.i,y.index);if(!l1||!l2)continue;const parts=[];addWalk(parts,a,x.stop);parts.push(l1);if(link.d>5)parts.push({type:'walk',coords:[[s1.lng,s1.lat],[link.s.lng,link.s.lat]],meters:link.d,minutes:link.d/68,transfer:true});parts.push(l2);addWalk(parts,y.stop,b);out.push(routeOption(parts,[l1,l2],1))}
+ for(const c of chosen){const {p1,x,j,s1,link,p2,m,y}=c,l1=makeBusLeg(p1,x.index,j),l2=makeBusLeg(p2,m.i,y.index);if(!l1||!l2)continue;const parts=[];addWalk(parts,a,x.stop);parts.push(l1);if(link.d>5)parts.push({type:'walk',coords:[[s1.lng,s1.lat],[link.s.lng,link.s.lat]],from:s1.name||'Paradero',to:link.s.name||'Paradero',meters:link.d,minutes:link.d/68,transfer:true});parts.push(l2);addWalk(parts,y.stop,b);out.push(routeOption(parts,[l1,l2],1))}
  return dedupeTransitOptions(out,240,paths.some(p=>p.feeder),transitTimeMode!=='none')
 }
 function twoTransferOptions(a,b,paths,requireTrunk=false){
@@ -673,7 +685,7 @@ function twoTransferOptions(a,b,paths,requireTrunk=false){
   }
  }}
  const chosen=[...pool.values()].sort(cmp).slice(0,120),out=[];
- for(const c of chosen){const {p1,x,j1,stop1,link1,p2,m1,j2,p3,i3,y,link2}=c,l1=makeBusLeg(p1,x.index,j1),l2=makeBusLeg(p2,m1.i,j2),l3=makeBusLeg(p3,i3,y.index);if(!l1||!l2||!l3)continue;const parts=[];addWalk(parts,a,x.stop);parts.push(l1);if(link1.d>5)parts.push({type:'walk',coords:[[stop1.lng,stop1.lat],[link1.s.lng,link1.s.lat]],meters:link1.d,minutes:link1.d/68,transfer:true});parts.push(l2);if(link2.d>5)parts.push({type:'walk',coords:[[tmStops[p2.seq[j2]].lng,tmStops[p2.seq[j2]].lat],[tmStops[p3.seq[i3]].lng,tmStops[p3.seq[i3]].lat]],meters:link2.d,minutes:link2.d/68,transfer:true});parts.push(l3);addWalk(parts,y.stop,b);out.push(routeOption(parts,[l1,l2,l3],2))}
+ for(const c of chosen){const {p1,x,j1,stop1,link1,p2,m1,j2,p3,i3,y,link2}=c,l1=makeBusLeg(p1,x.index,j1),l2=makeBusLeg(p2,m1.i,j2),l3=makeBusLeg(p3,i3,y.index);if(!l1||!l2||!l3)continue;const parts=[];addWalk(parts,a,x.stop);parts.push(l1);if(link1.d>5)parts.push({type:'walk',coords:[[stop1.lng,stop1.lat],[link1.s.lng,link1.s.lat]],from:stop1.name||'Paradero',to:link1.s.name||'Paradero',meters:link1.d,minutes:link1.d/68,transfer:true});parts.push(l2);if(link2.d>5)parts.push({type:'walk',coords:[[tmStops[p2.seq[j2]].lng,tmStops[p2.seq[j2]].lat],[tmStops[p3.seq[i3]].lng,tmStops[p3.seq[i3]].lat]],from:tmStops[p2.seq[j2]].name||'Paradero',to:tmStops[p3.seq[i3]].name||'Paradero',meters:link2.d,minutes:link2.d/68,transfer:true});parts.push(l3);addWalk(parts,y.stop,b);out.push(routeOption(parts,[l1,l2,l3],2))}
  return dedupeTransitOptions(out,120,paths.some(p=>p.feeder),transitTimeMode!=='none')
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
